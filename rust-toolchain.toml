@@ -1,0 +1,7 @@
+[toolchain]
+# Pinned exactly. Bumping this is a reviewed change: rebuild the two-builder
+# reproducibility comparison (docs/plans/bip39-offline-mnemonic-tool.md §11)
+# before releasing on a new toolchain.
+channel = "1.94.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

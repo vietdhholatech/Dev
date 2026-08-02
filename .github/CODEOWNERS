@@ -1,0 +1,13 @@
+# Every change to this project needs owner review. The blast radius of a subtle
+# bug here is "the user's funds", so there is no path that skips review.
+*                                       @vietdhholatech
+
+# Files below are security-critical beyond the norm. Changing any of them means
+# changing what the tool guarantees, not just how it works.
+/crates/bip39-core/wordlist/            @vietdhholatech
+/tests-vectors/                         @vietdhholatech
+/ci/                                    @vietdhholatech
+/deny.toml                              @vietdhholatech
+/Cargo.lock                             @vietdhholatech
+/docs/SECURITY.md                       @vietdhholatech
+/docs/SUPPLY_CHAIN.md                   @vietdhholatech

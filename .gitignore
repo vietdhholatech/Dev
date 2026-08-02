@@ -1,0 +1,21 @@
+# Build output
+/target/
+**/*.rs.bk
+
+# Vendored crate sources, reproduced from Cargo.lock by ci/vendor.sh.
+# Cargo.lock (committed) carries a SHA-256 for every crate, so pinning does not
+# depend on these bytes being in git. See docs/SUPPLY_CHAIN.md.
+/vendor/
+/.cargo/config.toml
+
+# Fuzzing artifacts (Phase 3). Corpus files are committed; crashes are not,
+# because a crash input for this project could embed phrase-shaped data.
+/fuzz/target/
+/fuzz/artifacts/
+
+# Never commit anything matching these. A file named like a wallet backup has no
+# business in this repository under any circumstances.
+*.seed
+*.mnemonic
+*.recovery-phrase
+secrets.*

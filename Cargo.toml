@@ -1,0 +1,36 @@
+[workspace]
+resolver = "2"
+members = ["crates/bip39-core", "crates/bip39-cli"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.94"
+license = "MIT"
+repository = "https://github.com/vietdhholatech/Dev"
+publish = false
+
+[workspace.dependencies]
+# Runtime dependency budget. Adding an entry here requires a SUPPLY_CHAIN.md
+# audit-log entry and an updated ci/snapshots/cargo-tree.txt (both CI-enforced).
+#
+# `getrandom`, `zeroize` and `unicode-normalization` are declared in Phase 0 to
+# establish the vendored/locked baseline that CI verifies; they are wired into
+# code in Phase 1 (entropy source, secret types, NFKD normalization).
+sha2 = { version = "0.10", default-features = false }
+getrandom = { version = "0.3", default-features = false }
+zeroize = { version = "1", default-features = false }
+unicode-normalization = { version = "0.1", default-features = false }
+
+# Release profile: this is a correctness tool, not a throughput tool.
+# `overflow-checks` stays ON in release -- a silent wraparound in bit-window
+# arithmetic would corrupt a recovery phrase. `panic = "abort"` keeps unwinding
+# from carrying secret-bearing frames through arbitrary drop glue.
+[profile.release]
+panic = "abort"
+overflow-checks = true
+debug-assertions = false
+lto = true
+codegen-units = 1
+strip = "symbols"
+opt-level = 2

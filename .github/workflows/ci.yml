@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # Fail rather than silently reach the network mid-build.
+  CARGO_NET_OFFLINE: "false"
+  # cargo-deny below 0.20 cannot parse CVSS 4.0 in current RustSec advisories.
+  CARGO_DENY_VERSION: "0.20.2"
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Provenance and fixture policy. Cheap, and they gate everything meaningful:
+  # a wrong wordlist or a committed phrase is worse than a failing test.
+  # ---------------------------------------------------------------------------
+  integrity:
+    name: Integrity (provenance, fixtures, boundaries)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vendored data matches pinned provenance
+        run: ./ci/verify-provenance.sh
+
+      - name: Fixture-policy lint fires when it should
+        run: python3 ci/fixture-policy-lint.py --selftest
+
+      - name: No usable recovery phrase is committed
+        run: python3 ci/fixture-policy-lint.py
+
+      - name: Crate boundaries (no I/O, no logging, no unsafe in core)
+        run: ./ci/check-core-purity.sh
+
+  # ---------------------------------------------------------------------------
+  # Build, lint and test. `bip39-core` is additionally checked without default
+  # features to prove it stays no_std-compatible -- which is what structurally
+  # prevents it from acquiring file, network or clock access.
+  # ---------------------------------------------------------------------------
+  build:
+    name: Build and test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned toolchain
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustc --version
+          cargo --version
+
+      - name: Formatting
+        run: cargo fmt --all --check
+
+      - name: Clippy (warnings are errors)
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: bip39-core stays no_std-compatible
+        run: cargo check -p bip39-core --no-default-features --locked
+
+      - name: bip39-core with seed feature (test-gated PBKDF2)
+        run: cargo check -p bip39-core --features seed --locked
+
+      - name: Release build
+        run: cargo build --workspace --release --locked
+
+  # ---------------------------------------------------------------------------
+  # Layer 1 and layer 3 of the no-network guarantee (plan §9.5). Layer 2,
+  # syscall tracing of the built binary, arrives with the Phase 3 harness.
+  # ---------------------------------------------------------------------------
+  supply-chain:
+    name: Supply chain and offline build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cargo-deny ${{ env.CARGO_DENY_VERSION }}
+        run: |
+          curl -sSL -o cargo-deny.tar.gz \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/${CARGO_DENY_VERSION}/cargo-deny-${CARGO_DENY_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          tar xzf cargo-deny.tar.gz --strip-components=1 \
+            "cargo-deny-${CARGO_DENY_VERSION}-x86_64-unknown-linux-musl/cargo-deny"
+          chmod +x cargo-deny
+          ./cargo-deny --version
+
+      - name: Advisories, bans, licenses, sources
+        run: ./cargo-deny check
+
+      - name: Dependency tree snapshot is unchanged
+        run: |
+          cp ci/snapshots/cargo-tree.txt /tmp/cargo-tree.committed
+          ./ci/update-tree-snapshot.sh
+          if ! diff -u /tmp/cargo-tree.committed ci/snapshots/cargo-tree.txt; then
+            echo
+            echo "The dependency tree changed. This is not automatically wrong,"
+            echo "but it must be deliberate: re-run ci/update-tree-snapshot.sh,"
+            echo "review the new crates, and add a docs/SUPPLY_CHAIN.md entry."
+            exit 1
+          fi
+
+      # Vendoring is the last step that may touch the network. Everything after
+      # it runs with no network access at all.
+      - name: Vendor dependencies from Cargo.lock
+        run: ./ci/vendor.sh
+
+      - name: Build offline, inside a network namespace
+        run: ./ci/no-network.sh cargo build --workspace --release --frozen --offline
+
+      - name: Test offline, inside a network namespace
+        run: ./ci/no-network.sh cargo test --workspace --frozen --offline

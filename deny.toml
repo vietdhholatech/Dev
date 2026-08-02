@@ -1,0 +1,90 @@
+# cargo-deny policy.
+#
+# Plan reference: docs/plans/bip39-offline-mnemonic-tool.md §9.5 (layer 1), §10.
+#
+# This is the *static* half of the no-network guarantee: a crate that cannot
+# open a socket cannot exfiltrate a recovery phrase. The dynamic halves are
+# syscall tracing (Phase 3) and the network-namespace run in ci/no-network.sh.
+
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+# No ignored advisories. If one becomes necessary, it gets an expiry date and a
+# docs/SUPPLY_CHAIN.md entry explaining why the risk is acceptable here.
+ignore = []
+
+[licenses]
+version = 2
+confidence-threshold = 0.93
+# Allowances may legitimately go unused: the list is forward-looking so that a
+# future permissively-licensed dependency does not fail the build spuriously.
+unused-allowed-license = "allow"
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "Unlicense",
+]
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+# `allow-wildcard-paths` keeps path deps (our own crates) exempt from the
+# wildcard ban, which only matters for registry crates.
+allow-wildcard-paths = true
+
+# Nothing in this project may reach the network, spawn a runtime capable of it,
+# or link a TLS stack. An entry here is not a style preference: it is the
+# property that makes "offline" checkable rather than aspirational.
+deny = [
+    { crate = "reqwest", reason = "HTTP client: this tool must never make a network request" },
+    { crate = "hyper", reason = "HTTP: no network stack belongs in an offline wallet tool" },
+    { crate = "ureq", reason = "HTTP client" },
+    { crate = "curl", reason = "HTTP client" },
+    { crate = "curl-sys", reason = "HTTP client" },
+    { crate = "tokio", reason = "async runtime with network + filesystem drivers" },
+    { crate = "async-std", reason = "async runtime with network drivers" },
+    { crate = "smol", reason = "async runtime with network drivers" },
+    { crate = "mio", reason = "non-blocking socket I/O" },
+    { crate = "socket2", reason = "socket primitives" },
+    { crate = "openssl", reason = "TLS: implies network use" },
+    { crate = "openssl-sys", reason = "TLS: implies network use" },
+    { crate = "native-tls", reason = "TLS: implies network use" },
+    { crate = "rustls", reason = "TLS: implies network use" },
+    { crate = "trust-dns-resolver", reason = "DNS resolution" },
+    { crate = "hickory-resolver", reason = "DNS resolution" },
+    { crate = "url", reason = "no URL should exist in this codebase" },
+
+    # Telemetry, crash reporting and analytics: forbidden outright.
+    { crate = "sentry", reason = "crash reporting uploads process state" },
+    { crate = "opentelemetry", reason = "telemetry" },
+    { crate = "tracing-opentelemetry", reason = "telemetry" },
+
+    # Weak or non-cryptographic randomness must never be reachable from code
+    # that produces entropy. `getrandom` is the only permitted source.
+    # Phase 1 note: `proptest` depends on `rand`. When it lands, do NOT delete
+    # this entry -- narrow it to `{ crate = "rand", wrappers = ["proptest"] }`
+    # so `rand` stays unreachable from production code while remaining available
+    # to fixed-seed property tests, and record the change in SUPPLY_CHAIN.md.
+    { crate = "rand", reason = "use getrandom (OS CSPRNG) directly; see plan §3.1" },
+    { crate = "fastrand", reason = "not cryptographically secure" },
+    { crate = "oorandom", reason = "not cryptographically secure" },
+]
+
+skip = []
+skip-tree = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# No git dependencies. Every dependency is a published, checksummed crate.
+allow-git = []

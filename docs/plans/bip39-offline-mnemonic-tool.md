@@ -437,12 +437,26 @@ they are the *only* real phrases permitted anywhere in the repo, they live only
 in the vendored JSON (tests reference them by entropy hex), and CI never prints
 them on success.
 
+**Correction recorded in Phase 0 — no official 15- or 21-word vectors exist.**
+Both the trezor set and the bitcoinjs cross-check set cover only
+ENT ∈ {128, 192, 256}; there are no ENT=160 or ENT=224 English vectors anywhere
+upstream. Since the core supports all five standard lengths and the CLI
+validates all five, Phase 1 must close the gap with *derived* vectors: generated
+from fixed entropy through our implementation, then independently confirmed
+against a separate implementation used as an oracle, stored in a separate file,
+and labelled derived-not-official. Derived vectors show cross-implementation
+agreement; they are not authority. Details in `tests-vectors/PROVENANCE.md`.
+
+A secondary corpus (`vectors-bitcoinjs.json`, also digest-pinned) is vendored
+alongside the primary. The two sets share 12 entropy values and agree exactly on
+every shared mnemonic and seed; their union gives 36 distinct English entropies.
+
 ### 9.2 Required coverage → concrete tests
 
 | Requirement | Test |
 |---|---|
 | Official valid 12-word vectors | every ENT=128 vector: `entropy_to_mnemonic` exact-match + `validate` = VALID |
-| Official valid 24-word vectors | same for every ENT=256 vector (160/192/224 also run — core supports them) |
+| Official valid 24-word vectors | same for every ENT=256 vector (ENT=192 also runs; see the 15/21-word gap below) |
 | Entropy→mnemonic conversion | vector KATs + bit-boundary units: all-0x00, all-0xFF, 0x80…, 0x01…, alternating patterns; asserts exact index arrays, catching MSB/LSB and off-by-one window bugs |
 | Mnemonic→entropy conversion | inverse KATs against the same vectors |
 | Correct checksum validation | VALID verdicts above; plus recompute-and-match unit on decode internals |
@@ -518,9 +532,16 @@ CI test output on success prints counts only.
 - **Budget:** direct runtime deps capped at the four named in §1.1 (+2 under
   the test-only `seed` feature); transitive closure reviewed via committed
   `cargo tree` snapshot; any diff to it fails CI until explicitly approved.
-- **Pinning:** `Cargo.lock` committed; `cargo vendor` output committed (or
-  tarballed with pinned digest); all CI and release builds run
-  `--frozen --offline` — the build machine needs no registry access, ever.
+- **Pinning:** `Cargo.lock` committed — it carries a SHA-256 per crate and is
+  the actual integrity anchor. `vendor/` is reproduced from it by `ci/vendor.sh`
+  rather than committed (Phase 0 decision: ~20 MB / 1,300 files into a shared
+  repository bought no pinning the lockfile did not already provide; rationale
+  and how to reverse it are in `docs/SUPPLY_CHAIN.md`). All CI and release
+  builds still run `--frozen --offline` after vendoring, so the build itself
+  never touches a registry.
+- **Tooling floor:** `cargo-deny` ≥ 0.20. Earlier releases cannot parse CVSS 4.0
+  scores in current RustSec advisories and abort the advisory check with a parse
+  error unrelated to this project.
 - **Policy as code:** `deny.toml` — advisory audit (RustSec DB refreshed on a
   connected machine, result recorded), license allowlist, network-crate bans
   (§9.5), duplicate-version denial, unknown-registry/git-source denial.
@@ -573,7 +594,18 @@ wasm backend); SHA-256 stays inside WASM (no `crypto.subtle` dependency, whose
 
 Tasks are in dependency order; each phase gates the next.
 
-### Phase 0 — Foundations and provenance (no product code)
+### Phase 0 — Foundations and provenance (no product code) — ✅ COMPLETE (2026-08-02)
+
+Delivered: workspace + both crate skeletons, wordlist vendored and pinned with
+three independent cross-checks, both vector files vendored and pinned, four
+runtime dependencies locked with `cargo-deny` green on all four checks, and five
+CI gates (provenance, fixture policy incl. a self-test proving the detector
+fires, crate purity, offline build, offline test). The `bip39` binary runs the
+wordlist integrity gate and exits 3; no BIP-39 logic exists yet, by design.
+
+Two corrections to this plan were recorded from what implementation found: the
+missing official 15/21-word vectors (§9.1) and the four-character floor on the
+typo hint (§16).
 
 | # | Task |
 |---|---|
@@ -743,9 +775,17 @@ Never in this tool, regardless of user demand:
 - **Prompt reading:** interact via `/dev/tty` (`CONIN$` on Windows) rather than
   stdin when interactive, so `validate < file` and interactive use are cleanly
   distinguishable from redirected stdout in the TTY gate.
-- **Suggestion hint:** unique-4-letter-prefix property means a typo'd word with
-  a valid 4-prefix has exactly one candidate — emit that one word as a hint,
-  TTY-only. If zero or multiple candidates, say nothing (never rank, never list).
+- **Suggestion hint:** the unique-4-letter-prefix property means a typo'd word
+  whose first four characters match a list entry has exactly one candidate —
+  emit that one word as a hint, TTY-only. If zero or multiple candidates, say
+  nothing (never rank, never list).
+  **Correction recorded in Phase 0:** the hint must only fire for inputs of at
+  least four characters. 103 entries are shorter than four letters and 110 of
+  them strictly prefix a longer entry (`act` is a word *and* the start of
+  `action`, `actor`, `actress`, `actual`), so a shorter input is genuinely
+  ambiguous. The unique-prefix property guarantees that *four* letters identify
+  a word, not that any shorter prefix does. Pinned by the
+  `short_words_can_prefix_longer_words` unit test.
 - **Vector JSON parsing** uses `serde_json` as a dev-dependency only; release
   binaries embed no JSON parser (selftest KATs are compiled in as hex-pair
   constants generated at build-check time from the vendored file, digest-pinned).

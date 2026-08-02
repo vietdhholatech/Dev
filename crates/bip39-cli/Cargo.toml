@@ -1,0 +1,25 @@
+[package]
+name = "bip39-cli"
+description = "Offline BIP-39 recovery-phrase generator and validator."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "bip39"
+path = "src/main.rs"
+
+[lints.rust]
+# Relaxed to `deny` with a narrowly scoped allow in `harden.rs` when Phase 3
+# adds RLIMIT_CORE / mlock. Until then nothing here needs unsafe at all.
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[dependencies]
+# Note: `test-vectors` is deliberately absent. Enabling it here would compile the
+# deterministic entropy source into the shipped binary; ci/check-core-purity.sh
+# fails the build if this line ever gains a feature list.
+bip39-core = { path = "../bip39-core" }

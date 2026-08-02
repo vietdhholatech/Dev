@@ -1,0 +1,54 @@
+# Dependency tree snapshot -- ci/snapshots/cargo-tree.txt
+#
+# Regenerate with: ci/update-tree-snapshot.sh
+# A diff here fails CI until the change is reviewed and recorded in
+# docs/SUPPLY_CHAIN.md. That is the point: a new transitive dependency must be a
+# deliberate, visible decision, not a silent one.
+#
+# The RUNTIME tree is the security-critical one: those crates are linked into
+# the binary that touches entropy. Dev-only crates are listed separately because
+# they still execute on developer and CI machines.
+
+================================================================================
+RUNTIME TREE  (cargo tree --workspace --all-features --edges normal,build)
+Everything here can end up in a shipped binary.
+================================================================================
+bip39-cli v0.0.0 (/home/user/Dev/crates/bip39-cli)
+└── bip39-core v0.0.0 (/home/user/Dev/crates/bip39-core)
+    ├── getrandom v0.3.4
+    │   ├── cfg-if v1.0.4
+    │   └── libc v0.2.189
+    ├── hmac v0.12.1
+    │   └── digest v0.10.7
+    │       ├── block-buffer v0.10.4
+    │       │   └── generic-array v0.14.7
+    │       │       └── typenum v1.20.1
+    │       │       [build-dependencies]
+    │       │       └── version_check v0.9.5
+    │       ├── crypto-common v0.1.7
+    │       │   ├── generic-array v0.14.7 (*)
+    │       │   └── typenum v1.20.1
+    │       └── subtle v2.6.1
+    ├── pbkdf2 v0.12.2
+    │   └── digest v0.10.7 (*)
+    ├── sha2 v0.10.9
+    │   ├── cfg-if v1.0.4
+    │   ├── cpufeatures v0.2.17
+    │   └── digest v0.10.7 (*)
+    ├── unicode-normalization v0.1.25
+    │   └── tinyvec v1.12.0
+    │       └── tinyvec_macros v0.1.1
+    └── zeroize v1.9.0
+
+bip39-core v0.0.0 (/home/user/Dev/crates/bip39-core) (*)
+
+================================================================================
+DEV-ONLY ADDITIONS  (crates reachable only via dev-dependencies)
+Never linked into a release binary; still run during `cargo test`.
+================================================================================
+hex v0.4.3
+itoa v1.0.18
+memchr v2.8.3
+serde_core v1.0.229
+serde_json v1.0.151
+zmij v1.0.23
