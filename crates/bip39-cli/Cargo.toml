@@ -13,13 +13,32 @@ name = "bip39"
 path = "src/main.rs"
 
 [lints.rust]
-# Relaxed to `deny` with a narrowly scoped allow in `harden.rs` when Phase 3
-# adds RLIMIT_CORE / mlock. Until then nothing here needs unsafe at all.
-unsafe_code = "forbid"
+# `deny`, not `forbid`: harden.rs needs two libc calls (setrlimit, mlockall) and
+# carries a scoped allow. Nothing else in this crate may use unsafe.
+unsafe_code = "deny"
 unused_must_use = "deny"
+
+[lints.clippy]
+# The CLI parses untrusted argv and untrusted stdin, so it needs the same
+# no-panic discipline as the core. A bare `bip39 validate` used to panic on a
+# blind `args[2..]` slice; these lints exist so that cannot happen again.
+indexing_slicing = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
 
 [dependencies]
 # Note: `test-vectors` is deliberately absent. Enabling it here would compile the
 # deterministic entropy source into the shipped binary; ci/check-core-purity.sh
 # fails the build if this line ever gains a feature list.
 bip39-core = { path = "../bip39-core" }
+
+# Already present in the runtime tree via getrandom, so this adds no new crate.
+# Used only by harden.rs, for setrlimit(RLIMIT_CORE, 0) and mlockall().
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+# Test-only: reads the vendored official vectors so no phrase is hard-coded
+# into a source file.
+serde_json = "1"

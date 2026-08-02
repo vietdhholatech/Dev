@@ -3,24 +3,30 @@
 A minimal, fully offline utility for generating and validating BIP-39
 cryptocurrency wallet recovery phrases.
 
-> ## Status: Phase 0 — scaffolding only
+> ## Status: functionally complete, not release-hardened
 >
-> **This build cannot generate or validate a phrase yet.** What exists is the
-> foundation the rest is built on: pinned wordlist provenance, crate boundaries,
-> dependency policy, and the CI gates that enforce them. The `bip39` binary
-> currently runs its integrity check and exits 3.
+> Generation and validation work and are proven against 48 official BIP-39 test
+> vectors in both directions. What is **not** done: the automated leak and
+> no-network CI harnesses as required checks, extended fuzzing, and the
+> two-builder reproducible signed-release pipeline.
 >
-> Do not use this for anything real.
+> Treat this as a working tool that has not yet been through release
+> engineering. For real funds, wait for a signed reproducible release, or audit
+> and build it yourself.
 
 ## What it does
 
-| Command | Status |
+| Command | Purpose |
 |---|---|
-| `bip39 generate --words 12` | Phase 2 |
-| `bip39 generate --words 24` | Phase 2 |
-| `bip39 validate` | Phase 2 |
-| `bip39 selftest` | Phase 2 |
-| `bip39 wordlist-info` | Phase 2 |
+| `bip39 generate --words 24` | New phrase from 256 bits of OS CSPRNG entropy (default) |
+| `bip39 generate --words 12` | New phrase from 128 bits |
+| `bip39 validate` | Check a phrase, read from stdin — never from argv |
+| `bip39 selftest` | Wordlist integrity plus known-answer round trips |
+| `bip39 wordlist-info` | Wordlist digest and provenance |
+
+`validate` accepts all five standard lengths (12, 15, 18, 21, 24). `generate`
+offers only 12 and 24, which is what wallets expect, and says so if you ask for
+another.
 
 Phrases are generated from 128 or 256 bits of operating-system CSPRNG entropy,
 following BIP-39 exactly: SHA-256 checksum, 11-bit index split, official English
@@ -58,9 +64,20 @@ docs/plans/            Full implementation plan.
 ## Building
 
 ```sh
-cargo build --workspace          # normal build
-cargo test  --workspace          # unit tests, including wordlist invariants
+cargo build --workspace --release
+cargo test  --workspace
+cargo test -p bip39-core --features test-vectors,seed   # full vector conformance
 ```
+
+Then, in a terminal:
+
+```sh
+./target/release/bip39 selftest
+./target/release/bip39 generate --words 24
+```
+
+`generate` refuses to run when stdout is redirected to a file or a pipe, because
+that would store your phrase where other software can read it.
 
 To build with no registry access, the way CI and releases do:
 

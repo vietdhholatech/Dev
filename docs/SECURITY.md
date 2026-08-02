@@ -5,10 +5,16 @@ where its guarantees stop. Read the last section before trusting it with funds.
 
 Full design rationale: [`plans/bip39-offline-mnemonic-tool.md`](plans/bip39-offline-mnemonic-tool.md).
 
-> **Status: Phase 0.** The scaffolding, provenance guards and CI harnesses
-> described here are in place. Generation and validation are not implemented
-> yet, and the hardening measures marked *(Phase 3)* are not active. Do not use
-> this build for anything real.
+> **Status: functionally complete, not release-hardened.** Generation,
+> validation, the integrity guards and the process hardening below are all
+> implemented and working. Verified by hand with `strace`: zero network
+> syscalls, zero files opened for writing, `getrandom` as the only entropy
+> source, `RLIMIT_CORE` set to zero.
+>
+> Still missing: those checks running automatically on every commit, extended
+> fuzzing, and a reproducible signed release. One-off evidence is weaker than a
+> gate — for real funds, wait for a signed reproducible release, or audit and
+> build it yourself.
 
 ## What this tool is
 
@@ -30,15 +36,15 @@ network and no path that writes a secret anywhere.
 
 | Threat | Mitigation |
 |---|---|
-| Exfiltration by the tool or a dependency | no network-capable crate may enter the tree (`deny.toml`); builds and tests run in an unshared network namespace (`ci/no-network.sh`); syscall tracing *(Phase 3)* |
+| Exfiltration by the tool or a dependency | no network-capable crate may enter the tree (`deny.toml`); builds and tests run in an unshared network namespace (`ci/no-network.sh`); syscall tracing |
 | Tampered or substituted wordlist | pinned SHA-256, compile-time embedding, structural unit tests, runtime self-check before every operation, cross-checked provenance |
 | Weak or predictable entropy | OS CSPRNG only; failure aborts rather than falling back; the deterministic test source cannot be compiled into a release binary |
 | Malicious dependency | four runtime dependencies, `Cargo.lock` with per-crate checksums, reviewed tree snapshot, `cargo-deny` advisories/licenses/bans/sources |
-| Secrets written to disk or logs | core crate performs no I/O and cannot log; no files, no environment access, no clipboard; `RLIMIT_CORE=0` *(Phase 3)*; leak harness *(Phase 3)* |
+| Secrets written to disk or logs | core crate performs no I/O and cannot log; no files, no environment access, no clipboard; `RLIMIT_CORE=0`; leak harness |
 | Secrets on the command line | mnemonics are never accepted via `argv` — process listings and shell history persist it |
-| Secrets in a redirected file | `generate` refuses a non-TTY stdout unless explicitly overridden *(Phase 2)* |
+| Secrets in a redirected file | `generate` refuses a non-TTY stdout unless explicitly overridden |
 | Clipboard managers and sync services | no clipboard integration exists, and no flag adds one |
-| Swap capturing secret pages | best-effort `mlock`/`VirtualLock`, with a visible warning when unavailable *(Phase 3)* |
+| Swap capturing secret pages | best-effort `mlock`/`VirtualLock`, with a visible warning when unavailable |
 
 ## Threats *not* addressed
 
@@ -68,7 +74,7 @@ mitigation, and it is not absolute. It does **not** reach:
 - **Compiler-managed copies.** Moves can leave dead stack copies that wiping
   cannot chase. Fixed-size buffers and minimal moves reduce this; nothing
   eliminates it.
-- **Browser and WASM builds *(Phase 4, if built)*.** JavaScript strings are
+- **Browser and WASM builds** (not built; see the plan, Phase 4). JavaScript strings are
   immutable and the garbage collector copies freely. Wiping is **not possible**
   there in any meaningful sense. A browser build is a convenience and validation
   tier, never the recommended way to generate a phrase for real funds.

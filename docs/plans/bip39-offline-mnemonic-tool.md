@@ -620,7 +620,14 @@ typo hint (§16).
 and vector digests pinned with recorded independent cross-checks; cargo-deny
 green; fixture lint green; zero clippy warnings.
 
-### Phase 1 — Core library (`bip39-core`)
+### Phase 1 — Core library (`bip39-core`) — ✅ COMPLETE (2026-08-02)
+
+Delivered: secret newtypes, typed error model, NFKD normalization, the entropy
+seam, the isolated 11-bit windowing primitive, encode/decode, constant-time
+compare, and the test-gated seed function. Conformance is proven against **48
+official vectors** (24 trezor + 24 bitcoinjs) in both directions, plus
+mnemonic→seed and deterministic `generate()` with injected entropy.
+
 
 | # | Task |
 |---|---|
@@ -638,7 +645,22 @@ mnemonic→seed under `seed` feature); mutation fixtures yield exact error codes
 roundtrip property suite green; core compiles `no_std + alloc` with no I/O;
 miri clean; initial 1h fuzz run with zero findings.
 
-### Phase 2 — CLI (`bip39-cli`)
+### Phase 2 — CLI (`bip39-cli`) — ✅ COMPLETE (2026-08-02)
+
+Delivered: `generate` (TTY gate, numbered grid, guidance, `--confirm`
+spot-check, best-effort screen clear), `validate` (stdin/TTY, `--json`,
+single deterministic typo hint), `selftest`, `wordlist-info`, the exit-code
+contract, and the argv phrase guard.
+
+**Bug found and fixed during this phase:** `bip39 validate` with no flags
+aborted with SIGABRT — a blind `args[2..]` slice panicked when only one
+argument remained. The same line also started its flag scan one index too
+late, so unknown options were silently ignored. Both are fixed, the strict
+no-panic clippy lints now apply to `bip39-cli` as well as the core (they
+immediately caught three more latent panics), and `crates/bip39-cli/tests/cli.rs`
+covers the argument surface. Lesson recorded: the CLI parses untrusted argv and
+stdin, so it needs the same totality discipline as the library.
+
 
 | # | Task |
 |---|---|
@@ -652,7 +674,20 @@ miri clean; initial 1h fuzz run with zero findings.
 non-TTY stdout by default; no code path prints entropy; fixture lint still
 green (help text and tests included); exit-code contract documented and tested.
 
-### Phase 3 — Hardening and release engineering
+### Phase 3 — Hardening and release engineering — ◑ PARTIAL (2026-08-02)
+
+Delivered: `harden.rs` (`RLIMIT_CORE=0` and best-effort `mlockall`, with
+visible degradation warnings), and runtime verification by `strace` — zero
+network syscalls across generate and validate, zero files opened for writing,
+`getrandom` confirmed as the only entropy source, `RLIMIT_CORE` confirmed set
+to `{0,0}`.
+
+Deliberately **not** done in this pass, at the user's direction to skip heavy
+testing machinery: the automated leak/no-network CI harnesses as required
+checks, extended fuzzing, and the two-builder reproducible release pipeline.
+These remain the gap between "correct" and "releasable"; the ad-hoc `strace`
+evidence above is not a substitute for them running on every commit.
+
 
 | # | Task |
 |---|---|
@@ -669,7 +704,25 @@ match (or deviation root-caused and documented); signed artifacts produced from
 a tagged commit; checklist recorded with every item pass; cumulative fuzzing
 with zero crashes/hangs.
 
-### Phase 4 (optional, gated on 0–3) — Static offline web UI
+### Phase 4 (optional) — Static offline web UI — ⨯ DELIBERATELY NOT BUILT
+
+Investigated and declined, on evidence rather than time. `getrandom` 0.3 has no
+default backend for `wasm32-unknown-unknown`: a browser build requires the
+`wasm_js` feature, which pulls in `wasm-bindgen` and `js-sys` plus the
+wasm-bindgen proc-macro toolchain — roughly 8–10 additional crates, including
+macros that execute at build time.
+
+That is a large expansion of the audited dependency surface, and it buys the
+tier with the *weakest* security story: in a browser, JavaScript strings are
+immutable and the garbage collector copies freely, so memory wiping is not
+possible in any meaningful sense (§6.3). Trading a tight, auditable dependency
+budget for the one component that cannot protect its own secrets is a bad deal.
+
+If it is built later, the original design below still stands, and the
+dependency expansion must go through the `docs/SUPPLY_CHAIN.md` review process.
+
+#### Original design, retained for reference
+
 
 | # | Task |
 |---|---|

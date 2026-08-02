@@ -69,6 +69,9 @@ jobs:
       - name: Test
         run: cargo test --workspace --locked
 
+      - name: Official BIP-39 vector conformance (all features)
+        run: cargo test -p bip39-core --features test-vectors,seed --locked
+
       - name: bip39-core stays no_std-compatible
         run: cargo check -p bip39-core --no-default-features --locked
 

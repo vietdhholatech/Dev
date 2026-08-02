@@ -48,7 +48,11 @@ check_absent "no log/tracing macros"        '\b(log|tracing)::(trace|debug|info|
 
 echo
 echo "== unsafe code =="
-if grep -rInE --include='*.rs' '\bunsafe\b' "$CORE_SRC" >/dev/null 2>&1; then
+# Exclude comment lines: the word "unsafe" legitimately appears in prose
+# explaining why a given approach was NOT taken. The compiler is the real
+# enforcement here -- the crate declares unsafe_code = "forbid" -- and this grep
+# is only a fast, readable second opinion.
+if grep -rInE --include='*.rs' '\bunsafe\b' "$CORE_SRC" | grep -vE ':[0-9]+:\s*(//|\*)' >/dev/null 2>&1; then
   fail "no unsafe in core (crate declares unsafe_code = \"forbid\")"
 else
   pass "no unsafe in core"

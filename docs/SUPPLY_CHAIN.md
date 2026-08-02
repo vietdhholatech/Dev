@@ -75,6 +75,8 @@ removing the `/vendor/` and `/.cargo/config.toml` entries from `.gitignore`.
 
 | Date | Change | Reviewed | Notes |
 |---|---|---|---|
+| 2026-08-02 | Phases 1–3: added `libc` 0.2 as a unix-only direct dependency of `bip39-cli`; added `serde_json` as a `bip39-cli` dev-dependency | Phase 2–3 | `libc` was already in the runtime tree via `getrandom`, so this adds no new crate — only a direct edge. Used solely by `harden.rs` for `setrlimit(RLIMIT_CORE, 0)` and `mlockall()`. `serde_json` is test-only, so the CLI test can read phrases from the vendored vector file instead of hard-coding one. |
+| 2026-08-02 | **Declined**: browser/WASM backend for `getrandom` | Phase 4 | Enabling `getrandom`'s `wasm_js` feature requires `wasm-bindgen` and `js-sys` plus the wasm-bindgen proc-macro toolchain — roughly 8–10 new crates, including macros that run at build time. Declined: that is a large expansion of the audited surface in exchange for the tier that cannot wipe its own memory (JS strings are immutable, the GC copies). See plan §12, Phase 4. |
 | 2026-08-02 | Initial dependency set: `sha2` 0.10.9, `getrandom` 0.3.4, `zeroize` 1.9.0, `unicode-normalization` 0.1.25; optional `pbkdf2` 0.12.2, `hmac` 0.12.1; dev-only `hex` 0.4.3, `serde_json` 1.0.151 | Phase 0 | `cargo deny check` passes all four checks (advisories, bans, licenses, sources). Runtime tree is 15 crates including transitives; see `ci/snapshots/cargo-tree.txt`. |
 
 ## Known future exception

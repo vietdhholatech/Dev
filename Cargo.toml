@@ -19,7 +19,7 @@ publish = false
 # code in Phase 1 (entropy source, secret types, NFKD normalization).
 sha2 = { version = "0.10", default-features = false }
 getrandom = { version = "0.3", default-features = false }
-zeroize = { version = "1", default-features = false }
+zeroize = { version = "1", default-features = false, features = ["alloc"] }
 unicode-normalization = { version = "0.1", default-features = false }
 
 # Release profile: this is a correctness tool, not a throughput tool.

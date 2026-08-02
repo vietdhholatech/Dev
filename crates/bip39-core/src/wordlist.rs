@@ -39,6 +39,34 @@ pub fn words() -> impl Iterator<Item = &'static str> {
     WORDLIST_RAW.lines()
 }
 
+/// The word for an 11-bit index, or `None` if out of range.
+///
+/// A linear walk over 2048 short lines. It runs at most 24 times per operation
+/// and costs microseconds; an index table would be faster and would need either
+/// lazy initialization or `unsafe`, neither of which is worth it here. Clarity
+/// is the priority in code that decides what a recovery phrase says.
+#[must_use]
+pub fn word_at(index: usize) -> Option<&'static str> {
+    if index >= WORDLIST_LEN {
+        return None;
+    }
+    words().nth(index)
+}
+
+/// The index of a word, or `None` if it is not on the list.
+#[must_use]
+pub fn index_of(word: &str) -> Option<u16> {
+    // The list is sorted, so the scan can stop as soon as it passes the target.
+    for (i, candidate) in words().enumerate() {
+        match candidate.cmp(word) {
+            core::cmp::Ordering::Equal => return u16::try_from(i).ok(),
+            core::cmp::Ordering::Greater => return None,
+            core::cmp::Ordering::Less => {}
+        }
+    }
+    None
+}
+
 /// Recomputes the embedded list's digest and compares it to [`WORDLIST_SHA256`].
 ///
 /// Callers run this before every generate or validate operation. It is cheap
@@ -76,12 +104,17 @@ impl core::fmt::Display for WordlistIntegrityError {
 
 #[cfg(test)]
 mod tests {
-    // `indexing_slicing` stays denied for library code, where a panic on
-    // untrusted input would be a real defect: validation must be total. Inside
-    // these tests it is the wrong tool. They index into a fixed 2048-entry
-    // constant, and a panic is exactly the desired outcome -- it fails the test
-    // that is asserting the invariant.
-    #![allow(clippy::indexing_slicing)]
+    // Library-robustness lints, relaxed for tests only: here a panic IS the
+    // failure signal, and indexing a fixed-size fixture cannot surprise anyone.
+    #![allow(
+        clippy::unwrap_used,
+        clippy::expect_used,
+        clippy::panic,
+        clippy::indexing_slicing,
+        clippy::arithmetic_side_effects,
+        clippy::useless_vec,
+        clippy::assertions_on_constants
+    )]
 
     use super::*;
     use std::collections::BTreeSet;

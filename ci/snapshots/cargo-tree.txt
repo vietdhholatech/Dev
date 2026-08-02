@@ -14,31 +14,32 @@ RUNTIME TREE  (cargo tree --workspace --all-features --edges normal,build)
 Everything here can end up in a shipped binary.
 ================================================================================
 bip39-cli v0.0.0 (/home/user/Dev/crates/bip39-cli)
-└── bip39-core v0.0.0 (/home/user/Dev/crates/bip39-core)
-    ├── getrandom v0.3.4
-    │   ├── cfg-if v1.0.4
-    │   └── libc v0.2.189
-    ├── hmac v0.12.1
-    │   └── digest v0.10.7
-    │       ├── block-buffer v0.10.4
-    │       │   └── generic-array v0.14.7
-    │       │       └── typenum v1.20.1
-    │       │       [build-dependencies]
-    │       │       └── version_check v0.9.5
-    │       ├── crypto-common v0.1.7
-    │       │   ├── generic-array v0.14.7 (*)
-    │       │   └── typenum v1.20.1
-    │       └── subtle v2.6.1
-    ├── pbkdf2 v0.12.2
-    │   └── digest v0.10.7 (*)
-    ├── sha2 v0.10.9
-    │   ├── cfg-if v1.0.4
-    │   ├── cpufeatures v0.2.17
-    │   └── digest v0.10.7 (*)
-    ├── unicode-normalization v0.1.25
-    │   └── tinyvec v1.12.0
-    │       └── tinyvec_macros v0.1.1
-    └── zeroize v1.9.0
+├── bip39-core v0.0.0 (/home/user/Dev/crates/bip39-core)
+│   ├── getrandom v0.3.4
+│   │   ├── cfg-if v1.0.4
+│   │   └── libc v0.2.189
+│   ├── hmac v0.12.1
+│   │   └── digest v0.10.7
+│   │       ├── block-buffer v0.10.4
+│   │       │   └── generic-array v0.14.7
+│   │       │       └── typenum v1.20.1
+│   │       │       [build-dependencies]
+│   │       │       └── version_check v0.9.5
+│   │       ├── crypto-common v0.1.7
+│   │       │   ├── generic-array v0.14.7 (*)
+│   │       │   └── typenum v1.20.1
+│   │       └── subtle v2.6.1
+│   ├── pbkdf2 v0.12.2
+│   │   └── digest v0.10.7 (*)
+│   ├── sha2 v0.10.9
+│   │   ├── cfg-if v1.0.4
+│   │   ├── cpufeatures v0.2.17
+│   │   └── digest v0.10.7 (*)
+│   ├── unicode-normalization v0.1.25
+│   │   └── tinyvec v1.12.0
+│   │       └── tinyvec_macros v0.1.1
+│   └── zeroize v1.9.0
+└── libc v0.2.189
 
 bip39-core v0.0.0 (/home/user/Dev/crates/bip39-core) (*)
 
